@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }}</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=2" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="hero-card">
+          <div class="brand-badge">FDE PROJECT</div>
+          <h1>IT Support<br/>Agentic RAG</h1>
+          <p>Private company knowledge first. Live web fallback only when evidence is weak.</p>
+        </div>
+
+        <div class="workflow-card">
+          <div class="card-label">LangGraph Pipeline</div>
+          <div class="flow-list">
+            <div class="flow-step"><span class="step-dot">1</span><span>Route question</span></div>
+            <div class="flow-step"><span class="step-dot">2</span><span>Retrieve private KB</span></div>
+            <div class="flow-step"><span class="step-dot">3</span><span>Grade evidence</span></div>
+            <div class="flow-step"><span class="step-dot">4</span><span>Web fallback if weak</span></div>
+            <div class="flow-step"><span class="step-dot">5</span><span>Rewrite &amp; retry</span></div>
+            <div class="flow-step"><span class="step-dot">6</span><span>Grounded answer</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button id="openUpload" class="upload-trigger" type="button">
+          <span class="plus-badge">+</span>
+          <span>Add Company Document</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Chat Workspace -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="status-dot"></span>
+          <div>
+            <div class="topbar-title">Enterprise Knowledge Copilot</div>
+            <div class="topbar-sub">Groq LLM • Pinecone Vector DB • Tavily Web</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="clearChat" class="ghost-btn" type="button" title="Clear conversation">Clear</button>
+          <button id="themeToggle" class="ghost-btn" type="button" title="Switch Light/Dark theme">🌙 Dark</button>
+          <span class="pill">Agentic RAG</span>
+        </div>
+      </header>
+
+      <section id="chat" class="chat-area">
+        <div class="message assistant">
+          <div class="avatar">AI</div>
+          <div class="bubble">
+            <div class="welcome-title">How can I help with IT support today?</div>
+            <p>Ask about company IT policies (VPN, password resets, MFA) or try an external vendor question to see the web fallback in action.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="composer-wrap">
+        <div class="examples">
+          <button class="example" type="button" data-q="How do I connect to the company VPN?">
+            <span class="ex-tag">Private KB</span>
+            <span class="ex-text">How do I connect to the company VPN?</span>
+          </button>
+          <button class="example" type="button" data-q="What is our password reset policy?">
+            <span class="ex-tag">Policy</span>
+            <span class="ex-text">What is our password reset policy?</span>
+          </button>
+          <button class="example" type="button" data-q="What is the latest Microsoft Teams outage guidance?">
+            <span class="ex-tag web">Web Fallback</span>
+            <span class="ex-text">Latest Microsoft Teams outage guidance?</span>
+          </button>
+        </div>
+
+        <form id="chatForm" class="composer">
+          <textarea id="question" rows="2" placeholder="Ask an IT support question... (Enter to send, Shift+Enter for new line)" required></textarea>
+          <button type="submit" class="send-btn">Ask Agent →</button>
+        </form>
+      </section>
+    </main>
+
+    <!-- Right Trace Panel -->
+    <aside class="trace-panel">
+      <div class="trace-header">
+        <div class="trace-title-row">
+          <h2>Agent Trace</h2>
+          <span class="live-chip">LIVE</span>
+        </div>
+        <p class="muted">Inspect every LangGraph routing, grading, and retrieval decision.</p>
+      </div>
+
+      <div id="trace" class="trace-list">
+        <div class="empty">No request yet. Send a question to watch the agent's steps here.</div>
+      </div>
+
+      <div class="source-box">
+        <span class="source-label">Final Source</span>
+        <strong id="sourceUsed" class="source-value">—</strong>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Upload Modal -->
+  <div id="uploadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="uploadTitle">Ingest Company Document</h2>
+          <p class="muted">Upload PDF, TXT, Markdown, or DOCX to chunk, embed, and index into Pinecone.</p>
+        </div>
+        <button id="closeUpload" class="icon-close" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="form-group">
+        <label for="adminKey">Admin API Key</label>
+        <input id="adminKey" type="password" placeholder="Enter admin key (default: change-me)" />
+      </div>
+
+      <div class="form-group">
+        <label for="fileInput">Select File</label>
+        <input id="fileInput" type="file" accept=".pdf,.txt,.md,.docx" />
+      </div>
+
+      <button id="uploadBtn" class="send-btn full" type="button">Index Document</button>
+      <div id="uploadStatus" class="upload-status"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js?v=2"></script>
+</body>
+</html>
