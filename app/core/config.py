@@ -6,15 +6,15 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    app_name: str = "Enterprise IT Support Agentic RAG Copilot"
+    app_name: str = "ResolveAI — Enterprise IT Support Copilot"
     app_env: str = "development"
-    openai_api_key: str = ""
+    GROQ_API_KEY: str = ""
     tavily_api_key: str = ""
     pinecone_api_key: str = ""
     pinecone_index_name: str = "fde-it-support-rag"
     pinecone_namespace: str = "company-it-kb"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    openai_model: str = "openai/gpt-oss-20b"
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
     top_k: int = 4
     max_retries: int = 1
     admin_api_key: str = "change-me"

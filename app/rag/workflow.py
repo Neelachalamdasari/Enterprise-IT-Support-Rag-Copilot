@@ -14,16 +14,17 @@ settings = get_settings()
 _llm = None
 _web_search = None
 
+from langchain_groq import ChatGroq
 
 def llm():
     global _llm
     if _llm is None:
-        if not settings.openai_api_key:
-            raise RuntimeError("OPENAI_API_KEY (Groq key) is missing")
+        if not settings.groq_api_key:
+            raise RuntimeError("GROQ_API_KEY is missing")
         _llm = ChatGroq(
-            model=settings.openai_model,
+            model=settings.groq_model,
             temperature=0,
-            api_key=settings.openai_api_key,
+            api_key=settings.groq_api_key,
         )
     return _llm
 
@@ -48,7 +49,7 @@ def add_trace(state: AgentState, message: str):
 
 
 def route_question(state: AgentState):
-    router = llm().with_structured_output(RouteDecision, method="json_mode")
+    router = llm().with_structured_output(RouteDecision, method="json_schema", strict=True)
     decision = router.invoke(f"""
 You route messages for an enterprise IT support assistant.
 Use kb for questions about company IT policies, VPN, password reset, MFA, laptop setup,
@@ -70,7 +71,7 @@ def retrieve_kb(state: AgentState):
 
 
 def grade_kb(state: AgentState):
-    grader = llm().with_structured_output(EvidenceGrade, method="json_mode")
+    grader = llm().with_structured_output(EvidenceGrade, method="json_schema", strict=True)
     context = "\n\n".join(f"Source: {d.metadata.get('source', 'unknown')}\n{d.page_content}" for d in state["kb_docs"])
     grade = grader.invoke(f"""
 You grade evidence for an enterprise IT support assistant.
@@ -107,16 +108,14 @@ def search_web(state: AgentState):
 
 
 def grade_web(state: AgentState):
-    grader = llm().with_structured_output(EvidenceGrade, method="json_mode")
+    grader = llm().with_structured_output(EvidenceGrade, method="json_schema", strict=True)
     grade = grader.invoke(f"""
+You are an evidence grader. Do NOT answer the question.
 Question: {state['question']}
 Web evidence:\n{state['web_results']}
-Return good if the evidence is sufficient and directly relevant; otherwise weak.
-Return valid JSON like {{"grade":"good"}}.
+Return "good" if the evidence is sufficient and directly relevant; otherwise "weak".
 """)
     return {"web_grade": grade.grade, "trace": add_trace(state, f"Web evidence grade → {grade.grade.upper()}")}
-
-
 def after_web(state: AgentState) -> Literal["generate_from_web", "rewrite_query", "insufficient"]:
     if state["web_grade"] == "good":
         return "generate_from_web"

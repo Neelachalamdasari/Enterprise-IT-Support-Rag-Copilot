@@ -2,6 +2,10 @@
 
 **ResolveAI** is a full-stack Agentic RAG application built with **LangGraph, FastAPI, Pinecone, Groq, Hugging Face, and Tavily**. It resolves internal IT support queries using private company documentation first, grades retrieved evidence with strict schema enforcement before answering, and falls back to live web search with bounded query rewriting when internal knowledge is insufficient.
 
+<!-- Uncomment once docs/screenshot.png is saved
+![ResolveAI Web Interface](docs/screenshot.png)
+-->
+
 ---
 
 ## Architecture & Workflow
@@ -25,12 +29,12 @@ flowchart TD
 
 ### Key Engineering Decisions
 
-* **Private-First Grounding:** Internal policies (VPN setup, password resets, MFA rules, service-desk runbooks) are always queried first. Public web search only executes when the LLM grader scores internal evidence as `weak`.
-* **Strict Schema Enforcement:** Routing and evidence-grading nodes use Groq's `json_schema` strict structured outputs (`strict=True`), eliminating JSON parsing failures where models attempt to answer instead of grade.
-* **Bounded Self-Correction:** A `max_retries=1` guard on query rewriting prevents infinite retry loops and controls tail latency.
-* **Zero-Cost Inference & Embeddings:** Uses fast structured-output inference on **Groq** (`openai/gpt-oss-20b`) paired with local 384-dimensional **Hugging Face** embeddings (`sentence-transformers/all-MiniLM-L6-v2`) to eliminate recurring OpenAI API costs.
-* **Auditability & Transparency:** Every query, routing decision, and final source is logged to **SQLite** (`data/audit.db`) and displayed live in the UI's **Agent Trace** panel with clickable citations.
-* **Self-Service Knowledge Ingestion:** Authorized staff can upload `.pdf`, `.docx`, `.md`, or `.txt` files directly from the web interface via an API-key-protected endpoint (`X-Admin-Key`).
+- **Private-First Grounding:** Internal policies (VPN setup, password resets, MFA rules, service-desk runbooks) are queried first. Public web search only executes when the LLM grader scores internal evidence as `weak`.
+- **Strict Schema Enforcement:** Routing and evidence-grading nodes use Groq's `json_schema` strict structured outputs (`strict=True`), resolving the JSON parsing failures observed under `json_mode` where models attempted to answer instead of grade.
+- **Bounded Self-Correction:** A `max_retries=1` guard on query rewriting prevents infinite retry loops and bounds tail latency.
+- **Low-Latency, Cost-Efficient Stack:** Pairs fast open-weight inference on **Groq** (`openai/gpt-oss-20b`) with local 384-dimensional **Hugging Face** embeddings (`sentence-transformers/all-MiniLM-L6-v2`) indexed in **Pinecone**, avoiding external embedding API calls.
+- **Auditability & Transparency:** Every query, routing decision, and final source is logged to **SQLite** (`data/audit.db`) and displayed live in the UI's **Agent Trace** panel with clickable citations.
+- **Self-Service Knowledge Ingestion:** Authorized staff can upload `.pdf`, `.docx`, `.md`, or `.txt` files directly from the web interface via an API-key-protected endpoint (`X-Admin-Key`).
 
 ---
 
@@ -76,7 +80,8 @@ Enterprise-IT-Support-Rag-Copilot/
 │   └── js/app.js                  # Chat, live trace, copy & upload modal logic
 ├── templates/
 │   └── index.html                 # Web interface
-├── eval.py                        # 15-query routing & latency benchmark script
+├── eval.py                        # 50-query checkpointed routing & latency benchmark
+├── eval_results.jsonl             # Query-by-query benchmark output & traces
 ├── ingest_sample_kb.py            # Batch ingestion script for sample KB docs
 ├── requirements.txt
 └── run.py                         # Uvicorn server launcher (port 8080)
@@ -99,9 +104,9 @@ pip install -r requirements.txt
 Create a `.env` file in the project root:
 
 ```env
-# Groq LLM credentials (read via OPENAI_API_KEY / OPENAI_MODEL in app/core/config.py)
-OPENAI_API_KEY="gsk_your_groq_api_key_here"
-OPENAI_MODEL=openai/gpt-oss-20b
+# Groq LLM credentials
+GROQ_API_KEY="gsk_your_groq_api_key_here"
+GROQ_MODEL=openai/gpt-oss-20b
 
 # Tavily Web Search Fallback
 TAVILY_API_KEY="tvly-your_tavily_api_key_here"
@@ -121,8 +126,8 @@ APP_ENV=development
 
 | Variable | Description | Required |
 |---|---|---|
-| `OPENAI_API_KEY` | Groq API key (`gsk_...`) used by `ChatGroq` | Yes |
-| `OPENAI_MODEL` | Groq model ID (default: `openai/gpt-oss-20b`) | Optional |
+| `GROQ_API_KEY` | Groq API key (`gsk_...`) used by `ChatGroq` | Yes |
+| `GROQ_MODEL` | Groq model ID (default: `openai/gpt-oss-20b`) | Optional |
 | `TAVILY_API_KEY` | Tavily API key (`tvly-...`) for web fallback | Yes |
 | `PINECONE_API_KEY` | Pinecone API key (`pcsk_...`) | Yes |
 | `PINECONE_INDEX_NAME` | Target Pinecone index (default: `fde-it-support-rag`) | Optional |
@@ -142,8 +147,8 @@ python ingest_sample_kb.py
 python run.py
 ```
 
-* **Web UI:** `http://127.0.0.1:8080`
-* **Interactive API Docs (Swagger):** `http://127.0.0.1:8080/docs`
+- **Web UI:** `http://127.0.0.1:8080`
+- **Interactive API Docs (Swagger):** `http://127.0.0.1:8080/docs`
 
 ---
 
@@ -160,6 +165,7 @@ Reproducible via the checkpointed, resumable `python eval.py` script across **50
 | **Overall** | **50** | **100.0% (50/50)** | **16.77s** (median **15.73s**) | **5/50 query rewrites**; 0 schema parsing errors (`json_schema` strict mode) |
 
 > *Evaluation note: This is a curated 50-query suite testing clear policy lookups, external vendor troubleshooting, casual chat, and unanswerable internal questions. Higher batch averages on multi-hop paths reflect Groq free-tier rate-limit pacing/backoff (10 RPM / 100 RPD / 8K TPM as of Dec 2026); the run completed across 3 daily quota windows via `eval_results.jsonl` checkpointing.*
+
 ---
 
 ## API Reference
@@ -202,5 +208,5 @@ Runs the compiled LangGraph workflow and logs the result to SQLite.
 ### `POST /api/ingest`
 Uploads, parses, chunks (`900` chars / `120` overlap), embeds, and indexes a document into Pinecone.
 
-* **Header:** `X-Admin-Key: <ADMIN_API_KEY>`
-* **Form Field:** `file` (`.pdf`, `.docx`, `.md`, or `.txt`)
+- **Header:** `X-Admin-Key: <ADMIN_API_KEY>`
+- **Form Field:** `file` (`.pdf`, `.docx`, `.md`, or `.txt`)
